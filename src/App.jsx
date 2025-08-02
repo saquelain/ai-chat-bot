@@ -1,17 +1,29 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import styles from './App.module.css';
 import Sidebar from './components/Sidebar/Sidebar';
 import ChatHeader from './components/ChatHeader/ChatHeader';
 import MessageInput from './components/MessageInput/MessageInput';
 import DocumentModal from './components/DocumentModal/DocumentModal';
+import { sendMessage, checkApiStatus, formatApiResponseToMessages } from './services/api';
 
 function App() {
-  const [chatMode, setChatMode] = useState('direct'); // 'direct' or 'document'
+  const [chatMode, setChatMode] = useState('direct');
   const [showDocumentModal, setShowDocumentModal] = useState(false);
   const [selectedDocument, setSelectedDocument] = useState(null);
   const [messages, setMessages] = useState([]);
   const [chatHistory, setChatHistory] = useState([]);
   const [activeChatId, setActiveChatId] = useState(null);
+  const [apiStatus, setApiStatus] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
+
+  // Check API status on component mount
+  useEffect(() => {
+    const verifyApi = async () => {
+      const status = await checkApiStatus();
+      setApiStatus(status);
+    };
+    verifyApi();
+  }, []);
 
   const handleNewChat = () => {
     const newChatId = Date.now().toString();
@@ -20,28 +32,49 @@ function App() {
     setChatHistory(prev => [...prev, { id: newChatId, title: 'New Chat', mode: chatMode }]);
   };
 
-  const handleSendMessage = (message) => {
-    const newMessage = {
-      id: Date.now(),
-      text: message,
-      sender: 'user',
-      timestamp: new Date().toISOString()
-    };
+  const handleSendMessage = async (message) => {
+    if (!apiStatus) {
+      alert('API is not available. Please check if the backend is running.');
+      return;
+    }
+
+    setIsLoading(true);
     
-    setMessages(prev => [...prev, newMessage]);
-    
-    // Simulate AI response
-    setTimeout(() => {
-      const aiResponse = {
+    try {
+      // Add user message immediately
+      const userMessage = {
+        id: Date.now(),
+        text: message,
+        sender: 'user',
+        timestamp: new Date().toISOString()
+      };
+      setMessages(prev => [...prev, userMessage]);
+      
+      // Format chat history for API
+      const formattedHistory = messages.map(msg => ({
+        text: msg.text,
+        sender: msg.sender
+      }));
+
+      // Call API
+      const response = await sendMessage(message, formattedHistory);
+      
+      // Format API response and update messages
+      const newMessages = formatApiResponseToMessages(response);
+      setMessages(prev => [...prev, newMessages[1]]);
+    } catch (error) {
+      console.error('Error in handleSendMessage:', error);
+      // Add error message to chat
+      const errorMessage = {
         id: Date.now() + 1,
-        text: chatMode === 'direct' 
-          ? "I'm an AI assistant. How can I help you today?" 
-          : `I'm analyzing ${selectedDocument?.name || 'the document'}. Here's what I found...`,
+        text: 'Sorry, there was an error processing your message.',
         sender: 'ai',
         timestamp: new Date().toISOString()
       };
-      setMessages(prev => [...prev, aiResponse]);
-    }, 1000);
+      setMessages(prev => [...prev, errorMessage]);
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   return (
@@ -58,6 +91,7 @@ function App() {
           chatMode={chatMode} 
           setChatMode={setChatMode}
           selectedDocument={selectedDocument}
+          apiStatus={apiStatus}
         />
         
         <div className={styles.messagesContainer}>
@@ -71,6 +105,14 @@ function App() {
               </div>
             </div>
           ))}
+          {isLoading && (
+            <div className={`${styles.message} ${styles.aiMessage}`}>
+              <div className={styles.messageContent}>
+                <div className={styles.messageSender}>AI Assistant</div>
+                <div className={styles.messageText}>Thinking...</div>
+              </div>
+            </div>
+          )}
         </div>
         
         <MessageInput 
@@ -78,6 +120,7 @@ function App() {
           chatMode={chatMode}
           selectedDocument={selectedDocument}
           onDocumentSelectClick={() => setShowDocumentModal(true)}
+          disabled={!apiStatus || isLoading}
         />
       </div>
       

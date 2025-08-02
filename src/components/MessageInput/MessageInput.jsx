@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { FiSend, FiPaperclip } from 'react-icons/fi';
 import styles from './MessageInput.module.css';
 
-const MessageInput = ({ onSendMessage, chatMode, selectedDocument, onDocumentSelectClick }) => {
+const MessageInput = ({ onSendMessage, chatMode, selectedDocument, onDocumentSelectClick, disabled }) => {
   const [message, setMessage] = useState('');
 
   const handleSubmit = (e) => {
@@ -17,7 +17,11 @@ const MessageInput = ({ onSendMessage, chatMode, selectedDocument, onDocumentSel
     <div className={styles.inputContainer}>
       {chatMode === 'document' && (
         <div className={styles.documentSelector}>
-          <button className={styles.addDocumentButton} onClick={onDocumentSelectClick}>
+          <button 
+            className={styles.addDocumentButton} 
+            onClick={onDocumentSelectClick}
+            disabled={disabled}
+          >
             <FiPaperclip /> {selectedDocument ? 'Change Document' : 'Add Document'}
           </button>
           {selectedDocument && (
@@ -31,10 +35,15 @@ const MessageInput = ({ onSendMessage, chatMode, selectedDocument, onDocumentSel
           type="text"
           value={message}
           onChange={(e) => setMessage(e.target.value)}
-          placeholder="Type your message here..."
+          placeholder={disabled ? "API is offline" : "Type your message here..."}
           className={styles.messageInput}
+          disabled={disabled}
         />
-        <button type="submit" className={styles.sendButton}>
+        <button 
+          type="submit" 
+          className={styles.sendButton}
+          disabled={disabled || !message.trim()}
+        >
           <FiSend />
         </button>
       </form>

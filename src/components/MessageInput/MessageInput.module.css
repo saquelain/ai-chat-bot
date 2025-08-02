@@ -70,6 +70,16 @@
   font-weight: bold;
 }
 
+.messageInput:disabled {
+  background-color: #f3f4f6;
+  cursor: not-allowed;
+}
+
+.sendButton:disabled {
+  background-color: #9ca3af;
+  cursor: not-allowed;
+}
+
 @media (max-width: 768px) {
   .inputContainer {
     padding: 10px;
